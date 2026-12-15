@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="168" height="184" viewBox="0 0 168 184">
+  <defs>
+    <linearGradient id="bodyGrad" x1="0" y1="62" x2="0" y2="140" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FBB664"/>
+      <stop offset="0.55" stop-color="#F3993F"/>
+      <stop offset="1" stop-color="#E7812B"/>
+    </linearGradient>
+    <linearGradient id="headGrad" x1="0" y1="18" x2="0" y2="86" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FDBE72"/>
+      <stop offset="0.6" stop-color="#F49A42"/>
+      <stop offset="1" stop-color="#EB8732"/>
+    </linearGradient>
+    <linearGradient id="bellyGrad" x1="0" y1="80" x2="0" y2="138" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFF7E6"/>
+      <stop offset="0.6" stop-color="#FBECCF"/>
+      <stop offset="1" stop-color="#F2DCB6"/>
+    </linearGradient>
+    <linearGradient id="muzzleGrad" x1="0" y1="54" x2="0" y2="80" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFF9EC"/>
+      <stop offset="1" stop-color="#F7E4C2"/>
+    </linearGradient>
+    <linearGradient id="armGrad" x1="0" y1="0" x2="0" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F8A54E"/>
+      <stop offset="1" stop-color="#EC8B33"/>
+    </linearGradient>
+    <linearGradient id="footGrad" x1="0" y1="-9" x2="0" y2="9" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F6A049"/>
+      <stop offset="1" stop-color="#E9852E"/>
+    </linearGradient>
+    <linearGradient id="earGrad" x1="0" y1="6" x2="0" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F9AB5A"/>
+      <stop offset="1" stop-color="#EC8B34"/>
+    </linearGradient>
+    <linearGradient id="tailGrad" x1="104" y1="130" x2="138" y2="100" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#EE8F39"/>
+      <stop offset="1" stop-color="#F7A64F"/>
+    </linearGradient>
+    <clipPath id="bodyClip">
+      <path d="M 72 64 C 97 64 115 82 115 106 C 115 126 97 137 72 137 C 47 137 29 126 29 106 C 29 82 47 64 72 64 Z"/>
+    </clipPath>
+    <clipPath id="headClip">
+      <path d="M 72 19 C 94 19 110 34 110 54 C 110 70 98 84 72 84 C 46 84 34 70 34 54 C 34 34 50 19 72 19 Z"/>
+    </clipPath>
+  </defs>
+
+  <g transform="translate(12.0 26.0)">
+    <g transform="translate(72 147) rotate(0.00) scale(1.000 1.000) translate(-72 -147)">
+      <g transform="translate(0 0.00)">
+
+        <!-- tail (behind everything) -->
+        <g transform="rotate(4.28 106 126)">
+          <path d="M 106 126 C 124 134 140 122 134 102" fill="none" stroke="#6B3410" stroke-width="16" stroke-linecap="round"/>
+          <path d="M 106 126 C 124 134 140 122 134 102" fill="none" stroke="url(#tailGrad)" stroke-width="11.6" stroke-linecap="round"/>
+          <path d="M 113 131 L 117 124 M 121 131 L 124 123 M 130 125 L 127 118 M 135 114 L 130 112"
+                fill="none" stroke="#D2691A" stroke-width="3.6" stroke-linecap="round"/>
+          <circle cx="134.2" cy="101.8" r="6.4" fill="#FFF3DA" stroke="#6B3410" stroke-width="2.2"/>
+        </g>
+
+        <!-- feet (under the body) -->
+        <g transform="translate(57.50 140.5) translate(0.00 0.00) rotate(0.00)">
+          <ellipse cx="0" cy="0" rx="12.6" ry="8.6" fill="url(#footGrad)" stroke="#6B3410" stroke-width="2.2"/>
+          <ellipse cx="-5.2" cy="4.4" rx="2.5" ry="2.9" fill="#FFEBC9"/>
+          <ellipse cx="0.2" cy="5.0" rx="2.7" ry="3.1" fill="#FFEBC9"/>
+          <ellipse cx="5.6" cy="4.4" rx="2.5" ry="2.9" fill="#FFEBC9"/>
+        </g>
+        <g transform="translate(86.50 140.5) translate(0.00 0.00) rotate(0.00)">
+          <ellipse cx="0" cy="0" rx="12.6" ry="8.6" fill="url(#footGrad)" stroke="#6B3410" stroke-width="2.2"/>
+          <ellipse cx="-5.2" cy="4.4" rx="2.5" ry="2.9" fill="#FFEBC9"/>
+          <ellipse cx="0.2" cy="5.0" rx="2.7" ry="3.1" fill="#FFEBC9"/>
+          <ellipse cx="5.6" cy="4.4" rx="2.5" ry="2.9" fill="#FFEBC9"/>
+        </g>
+
+        <!-- body -->
+        <path d="M 72 64 C 97 64 115 82 115 106 C 115 126 97 137 72 137 C 47 137 29 126 29 106 C 29 82 47 64 72 64 Z"
+              fill="url(#bodyGrad)" stroke="#6B3410" stroke-width="2.4"/>
+        <g clip-path="url(#bodyClip)">
+          <path d="M 29 92 C 35 96 41 96 46 93 M 28 105 C 35 108 42 107 47 103 M 30 118 C 36 120 43 118 48 114"
+                fill="none" stroke="#CF6617" stroke-width="4.2" stroke-linecap="round" opacity="0.9"/>
+          <path d="M 115 92 C 109 96 103 96 98 93 M 116 105 C 109 108 102 107 97 103 M 114 118 C 108 120 101 118 96 114"
+                fill="none" stroke="#CF6617" stroke-width="4.2" stroke-linecap="round" opacity="0.9"/>
+          <!-- belly -->
+          <path d="M 55 84 C 61 78.5 67 79 72 84 C 77 79 83 78.5 89 84 C 100 94 102 112 94 124 C 86 135 58 135 50 124 C 42 112 44 94 55 84 Z"
+                fill="url(#bellyGrad)" stroke="#D8A96C" stroke-width="1.2"/>
+          <path d="M 60 93 Q 62 99 67 97 M 84 93 Q 82 99 77 97 M 67 112 Q 71 117 72 110 Q 74 117 78 112"
+                fill="none" stroke="#E6C99A" stroke-width="1.6" stroke-linecap="round" opacity="0.9"/>
+          <ellipse cx="72" cy="132" rx="17" ry="4" fill="#E3C391" opacity="0.45"/>
+        </g>
+
+        <!-- arms (in front of the body, behind the head) -->
+        <g transform="translate(40.00 86.00) rotate(5.70)">
+          <path d="M 0 -1.5 C 5 -1.5 8.6 1.5 9.2 6.5 C 9.9 12.5 9.9 20 6.6 25.6 C 3.3 30.4 -3.3 30.4 -6.6 25.6 C -9.9 20 -9.9 12.5 -9.2 6.5 C -8.6 1.5 -5 -1.5 0 -1.5 Z"
+                fill="url(#armGrad)" stroke="#6B3410" stroke-width="2.2" stroke-linejoin="round"/>
+          <path d="M -5.5 8 C -7 12 -7 17 -5 21" fill="none" stroke="#D2691A" stroke-width="2.4" stroke-linecap="round" opacity="0.75"/>
+          
+        </g>
+        <g transform="translate(104.00 86.00) rotate(-7.95)">
+          <path d="M 0 -1.5 C 5 -1.5 8.6 1.5 9.2 6.5 C 9.9 12.5 9.9 20 6.6 25.6 C 3.3 30.4 -3.3 30.4 -6.6 25.6 C -9.9 20 -9.9 12.5 -9.2 6.5 C -8.6 1.5 -5 -1.5 0 -1.5 Z"
+                fill="url(#armGrad)" stroke="#6B3410" stroke-width="2.2" stroke-linejoin="round"/>
+          <path d="M -5.5 8 C -7 12 -7 17 -5 21" fill="none" stroke="#D2691A" stroke-width="2.4" stroke-linecap="round" opacity="0.75"/>
+          
+        </g>
+
+        <!-- head -->
+        <g transform="translate(0 -0.00) rotate(-0.77 72 82)">
+          <!-- ears -->
+          <path d="M 40 34 L 43 7 L 63 24 Z" fill="url(#earGrad)" stroke="#6B3410" stroke-width="2.4" stroke-linejoin="round"/>
+          <path d="M 45.4 28.6 L 47.2 13.4 L 58 23.4 Z" fill="#F9A8A0"/>
+          <path d="M 104 34 L 101 7 L 81 24 Z" fill="url(#earGrad)" stroke="#6B3410" stroke-width="2.4" stroke-linejoin="round"/>
+          <path d="M 98.6 28.6 L 96.8 13.4 L 86 23.4 Z" fill="#F9A8A0"/>
+
+          <!-- head -->
+          <path d="M 72 19 C 94 19 110 34 110 54 C 110 70 98 84 72 84 C 46 84 34 70 34 54 C 34 34 50 19 72 19 Z"
+                fill="url(#headGrad)" stroke="#6B3410" stroke-width="2.4"/>
+          <g clip-path="url(#headClip)">
+            <path d="M 72 19 L 72 33 M 65.6 20 L 63.8 33 M 78.4 20 L 80.2 33"
+                  fill="none" stroke="#CF6617" stroke-width="3.6" stroke-linecap="round"/>
+            <path d="M 34 46 L 43 49 M 34 54 L 43 54 M 34 62 L 42 60 M 110 46 L 101 49 M 110 54 L 101 54 M 110 62 L 102 60"
+                  fill="none" stroke="#CF6617" stroke-width="3.4" stroke-linecap="round" opacity="0.9"/>
+            <ellipse cx="46.5" cy="65" rx="5.6" ry="3.1" fill="#F07F5B" opacity="0.33"/>
+            <ellipse cx="97.5" cy="65" rx="5.6" ry="3.1" fill="#F07F5B" opacity="0.33"/>
+          </g>
+
+          <!-- muzzle -->
+          <ellipse cx="63.5" cy="66.5" rx="11.6" ry="10.2" fill="url(#muzzleGrad)"/>
+          <ellipse cx="80.5" cy="66.5" rx="11.6" ry="10.2" fill="url(#muzzleGrad)"/>
+          <ellipse cx="72" cy="72.8" rx="14.2" ry="8.8" fill="url(#muzzleGrad)"/>
+          <ellipse cx="72" cy="78.4" rx="12.5" ry="3.2" fill="#E2C595" opacity="0.55"/>
+
+          <!-- eyes -->
+          <g transform="translate(57.50 51.50) scale(1 1.000)">
+          <ellipse cx="0" cy="0" rx="7.3" ry="8.3" fill="#2A1509"/>
+          <ellipse cx="0" cy="2.4" rx="5.2" ry="5.0" fill="#A05E22"/>
+          <ellipse cx="0" cy="-0.4" rx="5.6" ry="6.10" fill="#24120A"/>
+          <circle cx="-2.5" cy="-2.8" r="2.3" fill="#FFFFFF"/>
+          <circle cx="2.6" cy="2.5" r="1.05" fill="#FFFFFF" opacity="0.85"/>
+        </g>
+          <g transform="translate(86.50 51.50) scale(1 1.000)">
+          <ellipse cx="0" cy="0" rx="7.3" ry="8.3" fill="#2A1509"/>
+          <ellipse cx="0" cy="2.4" rx="5.2" ry="5.0" fill="#A05E22"/>
+          <ellipse cx="0" cy="-0.4" rx="5.6" ry="6.10" fill="#24120A"/>
+          <circle cx="-2.5" cy="-2.8" r="2.3" fill="#FFFFFF"/>
+          <circle cx="2.6" cy="2.5" r="1.05" fill="#FFFFFF" opacity="0.85"/>
+        </g>
+
+          <!-- nose -->
+          <path d="M 68.4 59.4 Q 72 57.4 75.6 59.4 Q 75.6 63.1 72 64.8 Q 68.4 63.1 68.4 59.4 Z"
+                fill="#F58C9B" stroke="#99503F" stroke-width="1.5" stroke-linejoin="round"/>
+          <ellipse cx="70.6" cy="60.2" rx="1.3" ry="0.8" fill="#FFFFFF" opacity="0.6"/>
+
+          <!-- mouth -->
+          <path d="M 65.2 67.4 Q 68.6 71.6 72 67.8 Q 75.4 71.6 78.8 67.4" fill="none" stroke="#6B3410" stroke-width="2.0" stroke-linecap="round"/>
+
+          <!-- whiskers -->
+          <path d="M 49 62.5 Q 36 58.5 25 57.5 M 48 66.5 Q 35 66.5 23 67.5 M 49 70.5 Q 37 73.5 27 77.5"
+                fill="none" stroke="#7A4A24" stroke-width="1.35" stroke-linecap="round" opacity="0.8"/>
+          <path d="M 95 62.5 Q 108 58.5 119 57.5 M 96 66.5 Q 109 66.5 121 67.5 M 95 70.5 Q 107 73.5 117 77.5"
+                fill="none" stroke="#7A4A24" stroke-width="1.35" stroke-linecap="round" opacity="0.8"/>
+        </g>
+
+      </g>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,128 @@
+<p align="center">
+  <img src="assets/cat.svg" width="180" alt="op-pet">
+</p>
+
+<h1 align="center">op-pet 🐱</h1>
+
+<p align="center">
+  A tiny, hand-drawn vector desktop pet for Windows written in Rust.<br>
+  It wanders around your desktop, climbs and walks across the top edges of your windows,<br>
+  can be dragged around, and says <b>«оп!»</b> when you click it.
+</p>
+
+<p align="center">
+  <img alt="platform" src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?logo=windows&logoColor=white">
+  <img alt="language" src="https://img.shields.io/badge/language-Rust-orange?logo=rust&logoColor=white">
+  <img alt="renderer" src="https://img.shields.io/badge/graphics-SVG%20%2B%20resvg-6f42c1">
+  <img alt="animation" src="https://img.shields.io/badge/animation-60%20fps-brightgreen">
+</p>
+
+---
+
+## Features
+
+- **Lives on your desktop** — a frameless, fully transparent, always-on-top window. It takes no space in the taskbar, steals no focus, and clicks on transparent pixels pass through to whatever is underneath.
+- **Walks on its own** — wanders left and right, pauses to idle, breathes, blinks, and sways its tail.
+- **Stands on windows** — the exposed top edges of visible windows and the taskbar are platforms for the cat. It walks along a window's title bar, turns around at edges, or steps off and falls. If the window is moved, closed, or covered, the cat falls down to the next available platform or to the desktop floor.
+- **Respects z-order** — only the visible parts of a window's top edge count as platforms. The cat will never stand on a window hidden behind another window; partially covered title bars are clipped to the visible area.
+- **Says «оп!»** — a left click triggers a short sound, a speech bubble above its head, and a bouncy jump with arms spread and paw pads out.
+- **Draggable** — hold the left mouse button on the cat and move it around; you can pull it all the way to the top edge of the screen. Release it and gravity takes over.
+- **Always smooth** — physics and window updates run at ~120 Hz, animation is rendered at a steady 60 fps, and dragging/falling are decoupled from the animation cadence.
+- **Right-click menu** — «Закрыть кота» (Close the cat).
+- **Single executable** — all assets are embedded; no runtime dependencies or installers required.
+
+## Controls
+
+| Action | Result |
+| --- | --- |
+| **Left click** | Say «оп!» + jump |
+| **Left-button drag** | Pick the cat up and move it (release to drop) |
+| **Right click** | Context menu → close the pet |
+
+## How it works
+
+### Vector cat, not sprite sheets
+
+The cat is drawn as an SVG illustration (`assets/cat.svg`, generated from `src/cat.rs`): an orange chubby tabby with a cream belly, big glossy eyes, pink nose, whiskers, striped tail with a cream tip, and pink paw pads.
+
+At startup the app builds **274 animated SVG poses** and rasterises them with [`resvg`](https://github.com/linebender/resvg) in parallel across CPU cores (~0.25 s):
+
+| Animation | Frames | Cycle |
+| --- | --- | --- |
+| Idle (breathing, blinking, tail sway) | 120 | 2.0 s |
+| Walk (waddle, arm swing, foot lifts) | 48 | 0.8 s |
+| Fall (flailing arms, kicking feet) | 36 | 0.6 s |
+| Drag (waving paws, dangling legs) | 36 | 0.6 s |
+| «оп!» reaction (jump, open mouth, spread arms) | 34 | 0.57 s, one-shot |
+
+All cycles are 60 fps. A high-resolution waitable-timer pump runs at ~120 Hz and advances the animation by exactly one frame every two ticks, which gives an even 60 fps cadence without timer-rounding judder (measured: 60.2 frame changes/s, median interval 16.7 ms, no gaps over 19 ms). Window position, physics, platform enumeration, and input are processed on the same loop.
+
+### Rendering
+
+- Native Win32 layered window (`WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE`) updated with `UpdateLayeredWindow` and a 32-bit premultiplied-alpha DIB — per-pixel transparency and alpha-based hit testing come for free from Windows.
+- No GUI toolkit: just `windows-sys` bindings, raw Win32 messaging, and a small software blitter.
+
+### Window platforms & physics
+
+- Every ~220 ms the app enumerates top-level windows in z-order with `EnumWindows` + DWM (`DWMWA_EXTENDED_FRAME_BOUNDS`, `DWMWA_CLOAKED`).
+- The top edge of each window is clipped against the rectangles of all windows above it in z-order; only the remaining visible segments (plus the taskbar/desktop floor) become platforms.
+- Simple platformer physics: gravity, terminal velocity, walking with edge detection (turn around or walk off), landing on the highest platform under the cat.
+- Dragging temporarily suspends physics; on release the cat falls and lands on the first platform beneath it.
+
+### Audio
+
+A short «оп» sample (`assets/op.wav`, mono 16-bit PCM) is embedded and played asynchronously via `PlaySoundW` with `SND_MEMORY | SND_ASYNC`, so repeated clicks don't block and the audio never needs a file on disk.
+
+## Requirements
+
+- Windows 10 or 11 (x64; WndProc, DWM frame bounds, waitable timers)
+- Rust toolchain (stable) with the MSVC target for building from source
+
+## Build & run
+
+```bash
+# debug build
+cargo build
+
+# optimised single-file executable
+cargo build --release
+```
+
+The compiled binary is `target/release/op-pet.exe`. Run it and the cat appears near the bottom-right corner of your desktop.
+
+No installer, runtime, or extra DLLs are needed — just the executable.
+
+## Project layout
+
+```
+.
+├── Cargo.toml / Cargo.lock
+├── README.md
+├── assets
+│   ├── cat.svg        # static vector reference of the cat (idle pose)
+│   ├── bubble.png     # «оп!» speech bubble
+│   └── op.wav         # embedded «оп» sound
+├── examples
+│   └── cat_preview.rs # renders pose previews and regenerates assets/cat.svg
+└── src
+    ├── main.rs        # Win32 window, message loop, physics, platforms, input
+    └── cat.rs         # vector cat: poses, SVG template, rasterisation
+```
+
+## Development
+
+Render preview sheets of the poses and regenerate `assets/cat.svg`:
+
+```bash
+cargo run --release --example cat_preview
+```
+
+The preview writes `work_cat_*.png` files with the pose sheets and prints per-frame edge margins so you can verify that no pose (tail, paws, jump) is clipped by the canvas.
+
+## Dependencies
+
+| Crate | Purpose |
+| --- | --- |
+| [`windows-sys`](https://crates.io/crates/windows-sys) | Raw Win32 API bindings (windowing, GDI/DIB, DWM, input, audio, timers) |
+| [`resvg`](https://crates.io/crates/resvg) | SVG parsing and rasterisation of the animated cat poses |
+| [`image`](https://crates.io/crates/image) | PNG decoding (speech bubble) and PNG output in the preview example |
