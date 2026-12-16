@@ -112,7 +112,13 @@ No installer, runtime, or extra DLLs are needed — just the executable.
 ├── examples
 │   └── cat_preview.rs # renders pose previews and regenerates assets/cat.svg
 └── src
-    ├── main.rs        # Win32 window, message loop, physics, platforms, input
+    ├── main.rs        # entry point, DPI setup, frame pacing loop and cleanup
+    ├── window.rs      # Win32 window, layered back buffer, window procedure
+    ├── app.rs         # pet state machine: physics, behavior, input, context menu
+    ├── platform.rs    # screen work area, window enumeration, stand-on platforms
+    ├── render.rs      # assets, layout, sprite compositing, layered window push
+    ├── media.rs       # OS media playback detection (SMTC watcher thread)
+    ├── audio.rs       # embedded «оп» sound playback
     └── cat.rs         # vector cat: poses, SVG template, rasterisation
 ```
 
