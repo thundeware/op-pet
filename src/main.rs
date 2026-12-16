@@ -303,6 +303,11 @@ impl App {
     }
 
     fn trigger_op(&mut self) {
+        // Ignore clicks while the previous «оп!» is still playing (sound, jump and bubble),
+        // so it is never cut off and restarted.
+        if self.reaction_t > 0.0 || self.bubble_t > 0.0 {
+            return;
+        }
         unsafe {
             PlaySoundW(
                 OP_WAV.as_ptr() as *const u16,
