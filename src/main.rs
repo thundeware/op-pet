@@ -100,6 +100,7 @@ struct App {
     bubble_h: i32,
 
     work: RECT,
+    screen: RECT,
     platforms: Vec<Platform>,
     next_enum: Instant,
     last_tick: Instant,
@@ -211,6 +212,27 @@ impl App {
         }
     }
 
+    fn floor_y(&self) -> f32 {
+        // Taskbar at the bottom shrinks the work area bottom; for any other
+        // taskbar position the work area bottom is the screen bottom itself.
+        self.work.bottom.min(self.screen.bottom) as f32
+    }
+
+    unsafe fn refresh_work_area(&mut self) {
+        self.screen = RECT {
+            left: 0,
+            top: 0,
+            right: GetSystemMetrics(SM_CXSCREEN),
+            bottom: GetSystemMetrics(SM_CYSCREEN),
+        };
+        let mut work: RECT = zeroed();
+        SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut work as *mut RECT as *mut c_void, 0);
+        if work.right <= work.left || work.bottom <= work.top {
+            work = self.screen;
+        }
+        self.work = work;
+    }
+
     fn support_top(&self, ax: f32, feet: f32) -> Option<f32> {
         let mut best: Option<f32> = None;
         for p in &self.platforms {
@@ -233,11 +255,11 @@ impl App {
         EnumWindows(Some(enum_windows_proc), &mut ctx as *mut EnumCtx as isize);
 
         let mut platforms: Vec<Platform> = Vec::new();
-        // desktop floor (work area bottom = top of taskbar or screen bottom)
+        // desktop floor: taskbar top when it sits at the bottom, otherwise the bottom edge of the screen
         platforms.push(Platform {
-            left: self.work.left as f32,
-            right: self.work.right as f32,
-            top: self.work.bottom as f32,
+            left: self.screen.left as f32,
+            right: self.screen.right as f32,
+            top: self.floor_y(),
         });
 
         // EnumWindows returns top-level windows in z-order (topmost first).
@@ -303,9 +325,15 @@ impl App {
 
         let dragging = self.press.as_ref().map(|p| p.dragging).unwrap_or(false);
 
-        // while dragging we don't need fresh window platforms (and enumeration would hitch the drag)
-        if !dragging && now >= self.next_enum {
-            unsafe { self.enumerate_platforms() };
+        // Keep the work area fresh even while dragging; window enumeration is skipped
+        // then because it would hitch the drag.
+        if now >= self.next_enum {
+            unsafe {
+                self.refresh_work_area();
+                if !dragging {
+                    self.enumerate_platforms();
+                }
+            }
             self.next_enum = now + std::time::Duration::from_millis(220);
         }
 
@@ -334,8 +362,8 @@ impl App {
                             }
                             if self.behavior == Behavior::Walk {
                                 let mut nax = ax + self.dir as f32 * WALK_SPEED * dt;
-                                let min_ax = self.work.left as f32 + 26.0;
-                                let max_ax = self.work.right as f32 - 26.0;
+                                let min_ax = self.screen.left as f32 + 26.0;
+                                let max_ax = self.screen.right as f32 - 26.0;
                                 if nax < min_ax {
                                     nax = min_ax;
                                     self.dir = 1;
@@ -381,6 +409,16 @@ impl App {
                             None => p.top,
                         });
                     }
+                }
+                // The desktop floor always catches the cat, even if it was released
+                // below the floor after the taskbar or a window moved.
+                let floor_y = self.floor_y();
+                if land.is_none()
+                    && new_feet >= floor_y - 0.5
+                    && cur_ax >= self.screen.left as f32
+                    && cur_ax <= self.screen.right as f32
+                {
+                    land = Some(floor_y);
                 }
                 if let Some(top) = land {
                     self.y = top - (SPRITE_Y + cat::FEET_Y) as f32;
@@ -538,6 +576,7 @@ impl App {
     }
 
     unsafe fn on_move(&mut self) {
+        let floor_y = self.floor_y();
         let Some(p) = self.press.as_mut() else {
             return;
         };
@@ -549,12 +588,13 @@ impl App {
             p.dragging = true;
         }
         if p.dragging {
-            let minx = self.work.left as f32 - 30.0;
-            let maxx = self.work.right as f32 - WIN_W as f32 + 30.0;
+            let minx = self.screen.left as f32 - 30.0;
+            let maxx = self.screen.right as f32 - WIN_W as f32 + 30.0;
             // let the cat be pulled all the way to the top edge of the screen:
             // the top ~14px of the sprite cell is empty, so the ears touch the screen top here
-            let miny = self.work.top as f32 - (SPRITE_Y + cat::CAT_TOP) as f32 + 2.0;
-            let maxy = self.work.bottom as f32 - 50.0;
+            let miny = self.screen.top as f32 - (SPRITE_Y + cat::CAT_TOP) as f32 + 2.0;
+            // never let the feet go below the floor, or the cat would drop off the screen
+            let maxy = floor_y - (SPRITE_Y + cat::FEET_Y) as f32;
             self.x = (p.win_x + dx as f32).clamp(minx, maxx);
             self.y = (p.win_y + dy as f32).clamp(miny, maxy);
             self.standing = false;
@@ -718,15 +758,16 @@ fn main() {
         // per-monitor DPI awareness keeps window rects and our layered window in the same pixel space
         let _ = SetProcessDpiAwarenessContext(-4isize as *mut c_void);
 
+        let screen = RECT {
+            left: 0,
+            top: 0,
+            right: GetSystemMetrics(SM_CXSCREEN),
+            bottom: GetSystemMetrics(SM_CYSCREEN),
+        };
         let mut work: RECT = zeroed();
         SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut work as *mut RECT as *mut c_void, 0);
         if work.right <= work.left || work.bottom <= work.top {
-            work = RECT {
-                left: 0,
-                top: 0,
-                right: GetSystemMetrics(SM_CXSCREEN),
-                bottom: GetSystemMetrics(SM_CYSCREEN),
-            };
+            work = screen;
         }
 
         let hinstance: HINSTANCE = GetModuleHandleW(null());
@@ -748,8 +789,9 @@ fn main() {
         RegisterClassW(&wc);
 
         // start on the desktop floor, near the right side
-        let start_x = (work.right - 300) as f32;
-        let start_y = work.bottom as f32 - (SPRITE_Y + cat::FEET_Y) as f32;
+        let floor_y = work.bottom.min(screen.bottom) as f32;
+        let start_x = (screen.right - 300) as f32;
+        let start_y = floor_y - (SPRITE_Y + cat::FEET_Y) as f32;
 
         let hwnd = CreateWindowExW(
             WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
@@ -815,6 +857,7 @@ fn main() {
             bubble_w,
             bubble_h,
             work,
+            screen,
             platforms: Vec::new(),
             next_enum: Instant::now(),
             last_tick: Instant::now(),
