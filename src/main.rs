@@ -5,8 +5,13 @@ mod cat;
 use std::ffi::c_void;
 use std::mem::{size_of, zeroed};
 use std::ptr::{null, null_mut};
-use std::sync::atomic::{AtomicPtr, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicPtr, Ordering};
 use std::time::{Duration, Instant};
+
+use windows::Media::Control::{
+    GlobalSystemMediaTransportControlsSessionManager,
+    GlobalSystemMediaTransportControlsSessionPlaybackStatus,
+};
 
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Graphics::Dwm::*;
@@ -27,6 +32,65 @@ extern "system" {
     fn timeEndPeriod(uperiod: u32) -> u32;
 }
 
+#[link(
+    name = "api-ms-win-core-winrt-l1-1-0.dll",
+    kind = "raw-dylib",
+    modifiers = "+verbatim"
+)]
+extern "system" {
+    fn RoInitialize(init_type: i32) -> i32;
+}
+
+// ---------- media playback detection ----------
+// Shared with a background thread that polls Windows media sessions (SMTC).
+static MEDIA_PLAYING: AtomicBool = AtomicBool::new(false);
+const MEDIA_POLL: Duration = Duration::from_millis(150);
+const RO_INIT_MULTITHREADED: i32 = 1;
+
+fn media_sessions_playing(manager: &GlobalSystemMediaTransportControlsSessionManager) -> bool {
+    let Ok(sessions) = manager.GetSessions() else {
+        return false;
+    };
+    for session in &sessions {
+        if let Ok(info) = session.GetPlaybackInfo() {
+            if let Ok(status) = info.PlaybackStatus() {
+                if status == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+fn spawn_media_watcher() {
+    let _ = std::thread::Builder::new()
+        .name("media-watch".into())
+        .spawn(|| unsafe {
+            RoInitialize(RO_INIT_MULTITHREADED);
+            let mut manager: Option<GlobalSystemMediaTransportControlsSessionManager> = None;
+            loop {
+                if manager.is_none() {
+                    manager =
+                        GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
+                            .ok()
+                            .and_then(|op| op.get().ok());
+                    if manager.is_none() {
+                        MEDIA_PLAYING.store(false, Ordering::Relaxed);
+                        std::thread::sleep(Duration::from_millis(800));
+                        continue;
+                    }
+                }
+                let playing = manager
+                    .as_ref()
+                    .map(media_sessions_playing)
+                    .unwrap_or(false);
+                MEDIA_PLAYING.store(playing, Ordering::Relaxed);
+                std::thread::sleep(MEDIA_POLL);
+            }
+        });
+}
+
 // ---------- assets ----------
 const BUBBLE_PNG: &[u8] = include_bytes!("../assets/bubble.png");
 const OP_WAV: &[u8] = include_bytes!("../assets/op.wav");
@@ -42,6 +106,8 @@ const SPRITE_Y: i32 = BUBBLE_H;
 
 const REACT_TIME: f32 = 0.57;
 const BUBBLE_TIME: f32 = 0.72;
+const HEADSET_TIME: f32 = 0.5; // put on / take off transition
+const MEDIA_OFF_DELAY: f32 = 0.25; // ignore short gaps between tracks or while seeking
 
 const GRAVITY: f32 = 2300.0;
 const MAX_FALL: f32 = 1800.0;
@@ -60,6 +126,11 @@ enum AnimKind {
     Drag,
     Fall,
     Reaction,
+    Headphones,
+    Dance,
+    DragHp,
+    FallHp,
+    ReactionHp,
 }
 
 #[derive(Clone, Copy)]
@@ -121,6 +192,10 @@ struct App {
     anim_phase: u8,
     reaction_t: f32,
     bubble_t: f32,
+
+    media_playing: bool,
+    media_off_t: f32,
+    headset_t: f32,
 }
 
 // ---------- small helpers ----------
@@ -349,6 +424,34 @@ impl App {
             self.bubble_t = (self.bubble_t - dt).max(0.0);
         }
 
+        // ---- OS media playback -> headphones + dance ----
+        if MEDIA_PLAYING.load(Ordering::Relaxed) {
+            self.media_playing = true;
+            self.media_off_t = 0.0;
+        } else if self.media_playing {
+            self.media_off_t += dt;
+            if self.media_off_t >= MEDIA_OFF_DELAY {
+                self.media_playing = false;
+                self.media_off_t = 0.0;
+            }
+        }
+        if self.standing && !dragging && self.reaction_t <= 0.0 {
+            let target = if self.media_playing { 1.0 } else { 0.0 };
+            let prev = self.headset_t;
+            let step = dt / HEADSET_TIME;
+            if self.headset_t < target {
+                self.headset_t = (self.headset_t + step).min(target);
+            } else if self.headset_t > target {
+                self.headset_t = (self.headset_t - step).max(target);
+            }
+            if self.headset_t == 0.0 && prev > 0.0 {
+                // finished taking the headphones off: go back to regular idle/walk
+                self.behavior = Behavior::Idle;
+                self.next_decision = 0.8 + self.frand() * 1.2;
+            }
+        }
+        let music_mode = self.media_playing || self.headset_t > 0.0;
+
         if !dragging {
             let ax = self.x + WIN_W as f32 / 2.0;
             let feet = self.y + (SPRITE_Y + cat::FEET_Y) as f32;
@@ -360,7 +463,7 @@ impl App {
                         self.land_or_fall();
                     }
                     Some(top) => {
-                        if self.reaction_t <= 0.0 && self.press.is_none() {
+                        if self.reaction_t <= 0.0 && self.press.is_none() && !music_mode {
                             self.next_decision -= dt;
                             if self.next_decision <= 0.0 {
                                 self.choose_behavior();
@@ -440,14 +543,33 @@ impl App {
         // ---- animation frame selection ----
         // The pump ticks at ~120 Hz; each animation frame is shown for exactly
         // two ticks, i.e. a steady 60 fps with no beat/jitter from timer rounding.
+        let hp = self.headset_t > 0.0;
         let kind = if self.reaction_t > 0.0 {
-            AnimKind::Reaction
+            if hp {
+                AnimKind::ReactionHp
+            } else {
+                AnimKind::Reaction
+            }
         } else if dragging {
-            AnimKind::Drag
-        } else if self.standing && self.behavior == Behavior::Idle {
-            AnimKind::Idle
+            if hp {
+                AnimKind::DragHp
+            } else {
+                AnimKind::Drag
+            }
         } else if self.standing {
-            AnimKind::Walk
+            if hp {
+                if self.headset_t >= 1.0 && self.media_playing {
+                    AnimKind::Dance
+                } else {
+                    AnimKind::Headphones
+                }
+            } else if self.behavior == Behavior::Idle {
+                AnimKind::Idle
+            } else {
+                AnimKind::Walk
+            }
+        } else if hp {
+            AnimKind::FallHp
         } else {
             AnimKind::Fall
         };
@@ -456,20 +578,31 @@ impl App {
             self.anim_phase = 0;
             self.frame = 0;
         }
-        self.anim_phase += 1;
-        if self.anim_phase >= 2 {
-            self.anim_phase = 0;
-            let n = match kind {
-                AnimKind::Idle => self.anims.idle.len(),
-                AnimKind::Walk => self.anims.walk.len(),
-                AnimKind::Fall => self.anims.fall.len(),
-                AnimKind::Drag => self.anims.drag.len(),
-                AnimKind::Reaction => self.anims.reaction.len(),
-            };
-            self.frame = match kind {
-                AnimKind::Reaction => (self.frame + 1).min(n - 1),
-                _ => (self.frame + 1) % n,
-            };
+        if kind == AnimKind::Headphones {
+            // Forward when putting on, backward when taking off, tied to headset_t.
+            let n = self.anims.headphones.len();
+            self.frame = ((self.headset_t * (n - 1) as f32).round() as usize).min(n - 1);
+        } else {
+            self.anim_phase += 1;
+            if self.anim_phase >= 2 {
+                self.anim_phase = 0;
+                let n = match kind {
+                    AnimKind::Idle => self.anims.idle.len(),
+                    AnimKind::Walk => self.anims.walk.len(),
+                    AnimKind::Fall => self.anims.fall.len(),
+                    AnimKind::Drag => self.anims.drag.len(),
+                    AnimKind::Reaction => self.anims.reaction.len(),
+                    AnimKind::Dance => self.anims.dance.len(),
+                    AnimKind::FallHp => self.anims.fall_hp.len(),
+                    AnimKind::DragHp => self.anims.drag_hp.len(),
+                    AnimKind::ReactionHp => self.anims.reaction_hp.len(),
+                    AnimKind::Headphones => unreachable!(),
+                };
+                self.frame = match kind {
+                    AnimKind::Reaction | AnimKind::ReactionHp => (self.frame + 1).min(n - 1),
+                    _ => (self.frame + 1) % n,
+                };
+            }
         }
     }
 
@@ -487,10 +620,25 @@ impl App {
             AnimKind::Reaction => {
                 &self.anims.reaction[self.frame.min(self.anims.reaction.len() - 1)]
             }
+            AnimKind::Headphones => {
+                &self.anims.headphones[self.frame.min(self.anims.headphones.len() - 1)]
+            }
+            AnimKind::Dance => &self.anims.dance[self.frame % self.anims.dance.len()],
+            AnimKind::FallHp => &self.anims.fall_hp[self.frame % self.anims.fall_hp.len()],
+            AnimKind::DragHp => &self.anims.drag_hp[self.frame % self.anims.drag_hp.len()],
+            AnimKind::ReactionHp => {
+                &self.anims.reaction_hp[self.frame.min(self.anims.reaction_hp.len() - 1)]
+            }
         };
         let flip = self.dir < 0
-            && self.anim_kind != AnimKind::Idle
-            && self.anim_kind != AnimKind::Reaction;
+            && matches!(
+                self.anim_kind,
+                AnimKind::Walk
+                    | AnimKind::Fall
+                    | AnimKind::Drag
+                    | AnimKind::FallHp
+                    | AnimKind::DragHp
+            );
         for y in 0..CELL_H {
             let dy = SPRITE_Y + y;
             if dy < 0 || dy >= WIN_H {
@@ -884,6 +1032,9 @@ fn main() {
             anim_phase: 0,
             reaction_t: 0.0,
             bubble_t: 0.0,
+            media_playing: false,
+            media_off_t: 0.0,
+            headset_t: 0.0,
         });
         let raw = Box::into_raw(app);
         GLOBAL.store(raw, Ordering::Relaxed);
@@ -891,6 +1042,7 @@ fn main() {
         a.enumerate_platforms();
         a.render();
 
+        spawn_media_watcher();
         ShowWindow(hwnd, SW_SHOWNOACTIVATE);
 
         // 120 Hz pump = exactly 2 ticks per 60 fps animation frame. A high-resolution

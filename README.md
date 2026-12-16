@@ -26,6 +26,7 @@
 - **Stands on windows** — the exposed top edges of visible windows and the taskbar are platforms for the cat. It walks along a window's title bar, turns around at edges, or steps off and falls. If the window is moved, closed, or covered, the cat falls down to the next available platform or to the desktop floor.
 - **Respects z-order** — only the visible parts of a window's top edge count as platforms. The cat will never stand on a window hidden behind another window; partially covered title bars are clipped to the visible area.
 - **Says «оп!»** — a left click triggers a short sound, a speech bubble above its head, and a bouncy jump with arms spread and paw pads out.
+- **Dances to your media** — when audio or video starts playing anywhere on the system (a browser video, a music app, etc.), the cat puts on its headphones and dances. Pausing or stopping the media makes it take the headphones off and settle down.
 - **Draggable** — hold the left mouse button on the cat and move it around; you can pull it all the way to the top edge of the screen. Release it and gravity takes over.
 - **Always smooth** — physics and window updates run at ~120 Hz, animation is rendered at a steady 60 fps, and dragging/falling are decoupled from the animation cadence.
 - **Right-click menu** — «Закрыть кота» (Close the cat).
@@ -45,7 +46,7 @@
 
 The cat is drawn as an SVG illustration (`assets/cat.svg`, generated from `src/cat.rs`): an orange chubby tabby with a cream belly, big glossy eyes, pink nose, whiskers, striped tail with a cream tip, and pink paw pads.
 
-At startup the app builds **274 animated SVG poses** and rasterises them with [`resvg`](https://github.com/linebender/resvg) in parallel across CPU cores (~0.25 s):
+At startup the app builds **470 animated SVG poses** and rasterises them with [`resvg`](https://github.com/linebender/resvg) in parallel across CPU cores (~0.5 s):
 
 | Animation | Frames | Cycle |
 | --- | --- | --- |
@@ -54,6 +55,10 @@ At startup the app builds **274 animated SVG poses** and rasterises them with [`
 | Fall (flailing arms, kicking feet) | 36 | 0.6 s |
 | Drag (waving paws, dangling legs) | 36 | 0.6 s |
 | «оп!» reaction (jump, open mouth, spread arms) | 34 | 0.57 s, one-shot |
+| Headphones on/off (raises paws, puts them on) | 30 | 0.5 s, reversible |
+| Dance (sways, bounces, waves paws, taps feet) | 60 | 1.0 s |
+
+Fall, drag and «оп!» also have headphone-wearing variants, so the cat keeps them on if you drag it or click it mid-dance.
 
 All cycles are 60 fps. A high-resolution waitable-timer pump runs at ~120 Hz and advances the animation by exactly one frame every two ticks, which gives an even 60 fps cadence without timer-rounding judder (measured: 60.2 frame changes/s, median interval 16.7 ms, no gaps over 19 ms). Window position, physics, platform enumeration, and input are processed on the same loop.
 
@@ -69,9 +74,11 @@ All cycles are 60 fps. A high-resolution waitable-timer pump runs at ~120 Hz and
 - Simple platformer physics: gravity, terminal velocity, walking with edge detection (turn around or walk off), landing on the highest platform under the cat.
 - Dragging temporarily suspends physics; on release the cat falls and lands on the first platform beneath it.
 
-### Audio
+### Audio & media detection
 
 A short «оп» sample (`assets/op.wav`, mono 16-bit PCM) is embedded and played asynchronously via `PlaySoundW` with `SND_MEMORY | SND_ASYNC`, so repeated clicks don't block and the audio never needs a file on disk.
+
+A background thread polls the Windows Global System Media Transport Controls sessions (`Windows.Media.Control`, SMTC) every 150 ms and checks whether any session reports `Playing`. The main loop uses a short off-delay (250 ms) so gaps between tracks or seeking don't make the cat take its headphones off, then drives a reversible 0→1 headphone progress value: raising it puts the headphones on and starts the dance loop, lowering it plays the transition backwards and returns the cat to normal idle/walk behavior.
 
 ## Requirements
 
@@ -124,5 +131,6 @@ The preview writes `work_cat_*.png` files with the pose sheets and prints per-fr
 | Crate | Purpose |
 | --- | --- |
 | [`windows-sys`](https://crates.io/crates/windows-sys) | Raw Win32 API bindings (windowing, GDI/DIB, DWM, input, audio, timers) |
+| [`windows`](https://crates.io/crates/windows) | Windows media session (SMTC) playback status detection |
 | [`resvg`](https://crates.io/crates/resvg) | SVG parsing and rasterisation of the animated cat poses |
 | [`image`](https://crates.io/crates/image) | PNG decoding (speech bubble) and PNG output in the preview example |

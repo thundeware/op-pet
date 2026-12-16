@@ -12,8 +12,8 @@ pub const CELL_H: u32 = 184;
 const DRAW_W: f32 = 144.0;
 const SHIFT_X: f32 = (CELL_W as f32 - DRAW_W) / 2.0;
 const SHIFT_Y: f32 = 26.0;
-/// Approximate top of the cat's ears inside the cell (for screen clamping).
-pub const CAT_TOP: i32 = 33;
+/// Approximate top of the cat's head/headphones inside the cell (for screen clamping).
+pub const CAT_TOP: i32 = 24;
 /// Vertical position of the foot soles inside the cell (rest pose); the physics
 /// uses this as the contact point on platforms.
 pub const FEET_Y: i32 = 176;
@@ -40,6 +40,8 @@ pub struct Pose {
     pub blink: f32,
     pub eye_wide: f32,
     pub mouth_open: f32,
+    /// Headphone placement: 0.0 = not visible, 1.0 = worn on the head.
+    pub headphones: f32,
 }
 
 impl Default for Pose {
@@ -63,12 +65,18 @@ impl Default for Pose {
             blink: 0.0,
             eye_wide: 0.0,
             mouth_open: 0.0,
+            headphones: 0.0,
         }
     }
 }
 
 fn clamp01(v: f32) -> f32 {
     v.clamp(0.0, 1.0)
+}
+
+fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
+    let t = clamp01((x - a) / (b - a));
+    t * t * (3.0 - 2.0 * t)
 }
 
 fn pads_opacity(angle: f32) -> f32 {
@@ -179,6 +187,76 @@ pub fn pose_drag(p: f32) -> Pose {
     }
 }
 
+/// Puts the headphones on: raises the paws, lifts the headphones onto the head,
+/// then lowers the arms. Played forwards to put them on and backwards to take them off.
+pub fn pose_headphones(p: f32) -> Pose {
+    let p = clamp01(p);
+    let lift = smoothstep(0.0, 0.42, p);
+    let lower = smoothstep(0.78, 1.0, p);
+    let arms_up = lift * (1.0 - lower);
+    let place = smoothstep(0.10, 0.78, p);
+    let sway = (PI * p).sin();
+    Pose {
+        sx: 1.0 + 0.012 * arms_up,
+        sy: 1.0 - 0.012 * arms_up,
+        head_dy: -1.1 * arms_up,
+        head_rot: 1.6 * sway * arms_up,
+        tail_rot: 8.0 * sway,
+        arm_l: 6.0 + 146.0 * arms_up,
+        arm_r: -(6.0 + 146.0 * arms_up),
+        foot_l_dx: 1.5 * arms_up,
+        foot_r_dx: -1.5 * arms_up,
+        headphones: place,
+        mouth_open: 0.18 * arms_up,
+        ..Pose::default()
+    }
+}
+
+/// Loop of the cat dancing while wearing headphones: sways to the beat, bounces,
+/// raises its paws alternately, taps its feet and swishes its tail.
+pub fn pose_dance(p: f32) -> Pose {
+    let a = TAU * p;
+    let sway = a.sin();
+    let beat = (2.0 * a).sin();
+    let hop = (2.0 * a).sin().max(0.0);
+    let lift_l = sway.max(0.0);
+    let lift_r = (-sway).max(0.0);
+    let mut blink = 0.0;
+    if p > 0.72 && p < 0.80 {
+        blink = (PI * (p - 0.72) / 0.08).sin();
+    }
+    Pose {
+        tilt: 7.5 * sway,
+        sx: 1.0 + 0.018 * beat,
+        sy: 1.0 - 0.022 * beat,
+        jump_dy: -2.0 - 4.0 * hop,
+        head_rot: 5.0 * (a + 0.4).sin(),
+        head_dy: -1.5 * hop,
+        tail_rot: 18.0 * (2.0 * a + 0.7).sin(),
+        arm_l: 84.0 + 54.0 * sway,
+        arm_r: -(84.0 - 54.0 * sway),
+        foot_l_dx: 3.0 * sway,
+        foot_l_dy: -5.0 * lift_l,
+        foot_l_rot: 14.0 * lift_l,
+        foot_r_dx: -3.0 * sway,
+        foot_r_dy: -5.0 * lift_r,
+        foot_r_rot: -14.0 * lift_r,
+        blink,
+        eye_wide: 0.06,
+        mouth_open: 0.28 + 0.28 * beat.max(0.0),
+        headphones: 1.0,
+        ..Pose::default()
+    }
+}
+
+fn with_headphones(mut pose: Pose) -> Pose {
+    pose.headphones = 1.0;
+    // The headphone band sits a little higher than the ears, so trim the jump
+    // height of the reaction variant to keep it inside the sprite cell.
+    pose.jump_dy = pose.jump_dy.max(-12.0);
+    pose
+}
+
 /// Reaction to a click ("оп!"): a bouncy jump with arms flung out and an open mouth.
 pub fn pose_reaction(p: f32) -> Pose {
     let p = clamp01(p);
@@ -203,6 +281,7 @@ pub fn pose_reaction(p: f32) -> Pose {
         blink: 0.0,
         eye_wide: 0.18 * arc,
         mouth_open: 0.25 + 0.75 * arc,
+        ..Pose::default()
     }
 }
 
@@ -254,6 +333,55 @@ fn foot_svg(cx: f32, dx: f32, dy: f32, rot: f32) -> String {
     )
 }
 
+fn headphones_band_svg(hp: f32) -> String {
+    if hp <= 0.01 {
+        return String::new();
+    }
+    let hp = clamp01(hp);
+    let dy = (1.0 - hp) * 34.0;
+    let scale = 0.35 + 0.65 * hp;
+    let opacity = clamp01(hp * 3.0);
+    format!(
+        r##"<g transform="translate(0 {dy:.2}) translate(72 54) scale({scale:.3}) translate(-72 -54)" opacity="{opacity:.2}">
+          <path d="M 36 51 C 31 17 43 3 72 3 C 101 3 113 17 108 51" fill="none" stroke="#243454" stroke-width="9" stroke-linecap="round"/>
+          <path d="M 36 51 C 31 17 43 3 72 3 C 101 3 113 17 108 51" fill="none" stroke="#4D73B8" stroke-width="4.4" stroke-linecap="round"/>
+          <path d="M 44 25 C 47 14 56 9 68 8" fill="none" stroke="#9CBCEB" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+        </g>"##,
+        dy = dy,
+        scale = scale,
+        opacity = opacity
+    )
+}
+
+fn headphones_cups_svg(hp: f32) -> String {
+    if hp <= 0.01 {
+        return String::new();
+    }
+    let hp = clamp01(hp);
+    let dy = (1.0 - hp) * 34.0;
+    let scale = 0.35 + 0.65 * hp;
+    let opacity = clamp01(hp * 3.0);
+    format!(
+        r##"<g transform="translate(0 {dy:.2}) translate(72 54) scale({scale:.3}) translate(-72 -54)" opacity="{opacity:.2}">
+          <g transform="translate(35 53) rotate(-4)">
+            <rect x="-11" y="-16" width="22" height="32" rx="11" fill="#243454" stroke="#1B2740" stroke-width="2.2"/>
+            <rect x="-8.4" y="-13.4" width="16.8" height="26.8" rx="8.4" fill="url(#hpGrad)" stroke="#2C3E68" stroke-width="1.2"/>
+            <rect x="3.2" y="-10" width="5.8" height="20" rx="2.9" fill="#223255" opacity="0.85"/>
+            <path d="M -5 -9 C -6.5 -4 -6.5 4 -5 9" fill="none" stroke="#A9C6F2" stroke-width="1.5" stroke-linecap="round" opacity="0.75"/>
+          </g>
+          <g transform="translate(109 53) rotate(4)">
+            <rect x="-11" y="-16" width="22" height="32" rx="11" fill="#243454" stroke="#1B2740" stroke-width="2.2"/>
+            <rect x="-8.4" y="-13.4" width="16.8" height="26.8" rx="8.4" fill="url(#hpGrad)" stroke="#2C3E68" stroke-width="1.2"/>
+            <rect x="-9" y="-10" width="5.8" height="20" rx="2.9" fill="#223255" opacity="0.85"/>
+            <path d="M 5 -9 C 6.5 -4 6.5 4 5 9" fill="none" stroke="#A9C6F2" stroke-width="1.5" stroke-linecap="round" opacity="0.75"/>
+          </g>
+        </g>"##,
+        dy = dy,
+        scale = scale,
+        opacity = opacity
+    )
+}
+
 fn eye_svg(cx: f32, cy: f32, blink: f32, wide: f32) -> String {
     let open = (1.0 - blink).max(0.06);
     let stretch = 1.0 + 0.12 * wide;
@@ -292,6 +420,8 @@ pub fn build_svg(pose: &Pose, w: u32, h: u32) -> String {
     let p = pose;
     let eye_l = eye_svg(57.5, 51.5, p.blink, p.eye_wide);
     let eye_r = eye_svg(86.5, 51.5, p.blink, p.eye_wide);
+    let hp_band = headphones_band_svg(p.headphones);
+    let hp_cups = headphones_cups_svg(p.headphones);
 
     let mouth = if p.mouth_open > 0.22 {
         let rx = 2.6 + 1.6 * p.mouth_open;
@@ -347,6 +477,11 @@ pub fn build_svg(pose: &Pose, w: u32, h: u32) -> String {
       <stop offset="0" stop-color="#EE8F39"/>
       <stop offset="1" stop-color="#F7A64F"/>
     </linearGradient>
+    <linearGradient id="hpGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6E9AE6"/>
+      <stop offset="0.55" stop-color="#4B74BC"/>
+      <stop offset="1" stop-color="#34538F"/>
+    </linearGradient>
     <clipPath id="bodyClip">
       <path d="M 72 64 C 97 64 115 82 115 106 C 115 126 97 137 72 137 C 47 137 29 126 29 106 C 29 82 47 64 72 64 Z"/>
     </clipPath>
@@ -394,6 +529,7 @@ pub fn build_svg(pose: &Pose, w: u32, h: u32) -> String {
 
         <!-- head -->
         <g transform="translate(0 {head_dy:.2}) rotate({head_rot:.2} 72 82)">
+          {hp_band}
           <!-- ears -->
           <path d="M 40 34 L 43 7 L 63 24 Z" fill="url(#earGrad)" stroke="#6B3410" stroke-width="2.4" stroke-linejoin="round"/>
           <path d="M 45.4 28.6 L 47.2 13.4 L 58 23.4 Z" fill="#F9A8A0"/>
@@ -435,6 +571,9 @@ pub fn build_svg(pose: &Pose, w: u32, h: u32) -> String {
                 fill="none" stroke="#7A4A24" stroke-width="1.35" stroke-linecap="round" opacity="0.8"/>
           <path d="M 95 62.5 Q 108 58.5 119 57.5 M 96 66.5 Q 109 66.5 121 67.5 M 95 70.5 Q 107 73.5 117 77.5"
                 fill="none" stroke="#7A4A24" stroke-width="1.35" stroke-linecap="round" opacity="0.8"/>
+
+          <!-- headphones ear cups -->
+          {hp_cups}
         </g>
 
       </g>
@@ -459,6 +598,8 @@ pub fn build_svg(pose: &Pose, w: u32, h: u32) -> String {
         eye_l = eye_l,
         eye_r = eye_r,
         mouth = mouth,
+        hp_band = hp_band,
+        hp_cups = hp_cups,
     )
 }
 
@@ -495,6 +636,11 @@ pub struct AnimSet {
     pub fall: Vec<Vec<u32>>,
     pub drag: Vec<Vec<u32>>,
     pub reaction: Vec<Vec<u32>>,
+    pub headphones: Vec<Vec<u32>>,
+    pub dance: Vec<Vec<u32>>,
+    pub fall_hp: Vec<Vec<u32>>,
+    pub drag_hp: Vec<Vec<u32>>,
+    pub reaction_hp: Vec<Vec<u32>>,
 }
 
 pub fn build_anims() -> AnimSet {
@@ -506,8 +652,21 @@ pub fn build_anims() -> AnimSet {
     const FALL_N: usize = 36; // 0.6 s
     const DRAG_N: usize = 36; // 0.6 s
     const REACT_N: usize = 34; // ~0.56 s, plays once
+    const HEADSET_N: usize = 30; // 0.5 s, forward = put on, backward = take off
+    const DANCE_N: usize = 60; // 1.0 s, two beats
 
-    let mut poses: Vec<Pose> = Vec::with_capacity(IDLE_N + WALK_N + FALL_N + DRAG_N + REACT_N);
+    let mut poses: Vec<Pose> = Vec::with_capacity(
+        IDLE_N
+            + WALK_N
+            + FALL_N
+            + DRAG_N
+            + REACT_N
+            + HEADSET_N
+            + DANCE_N
+            + FALL_N
+            + DRAG_N
+            + REACT_N,
+    );
     for i in 0..IDLE_N {
         poses.push(pose_idle(i as f32 / IDLE_N as f32));
     }
@@ -522,6 +681,23 @@ pub fn build_anims() -> AnimSet {
     }
     for i in 0..REACT_N {
         poses.push(pose_reaction(i as f32 / (REACT_N - 1) as f32));
+    }
+    for i in 0..HEADSET_N {
+        poses.push(pose_headphones(i as f32 / (HEADSET_N - 1) as f32));
+    }
+    for i in 0..DANCE_N {
+        poses.push(pose_dance(i as f32 / DANCE_N as f32));
+    }
+    for i in 0..FALL_N {
+        poses.push(with_headphones(pose_fall(i as f32 / FALL_N as f32)));
+    }
+    for i in 0..DRAG_N {
+        poses.push(with_headphones(pose_drag(i as f32 / DRAG_N as f32)));
+    }
+    for i in 0..REACT_N {
+        poses.push(with_headphones(pose_reaction(
+            i as f32 / (REACT_N - 1) as f32,
+        )));
     }
 
     let total = poses.len();
@@ -552,12 +728,22 @@ pub fn build_anims() -> AnimSet {
     let fall = take(FALL_N);
     let drag = take(DRAG_N);
     let reaction = take(REACT_N);
+    let headphones = take(HEADSET_N);
+    let dance = take(DANCE_N);
+    let fall_hp = take(FALL_N);
+    let drag_hp = take(DRAG_N);
+    let reaction_hp = take(REACT_N);
     AnimSet {
         idle,
         walk,
         fall,
         drag,
         reaction,
+        headphones,
+        dance,
+        fall_hp,
+        drag_hp,
+        reaction_hp,
     }
 }
 

@@ -35,6 +35,11 @@
       <stop offset="0" stop-color="#EE8F39"/>
       <stop offset="1" stop-color="#F7A64F"/>
     </linearGradient>
+    <linearGradient id="hpGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6E9AE6"/>
+      <stop offset="0.55" stop-color="#4B74BC"/>
+      <stop offset="1" stop-color="#34538F"/>
+    </linearGradient>
     <clipPath id="bodyClip">
       <path d="M 72 64 C 97 64 115 82 115 106 C 115 126 97 137 72 137 C 47 137 29 126 29 106 C 29 82 47 64 72 64 Z"/>
     </clipPath>
@@ -102,6 +107,7 @@
 
         <!-- head -->
         <g transform="translate(0 -0.00) rotate(-0.77 72 82)">
+          
           <!-- ears -->
           <path d="M 40 34 L 43 7 L 63 24 Z" fill="url(#earGrad)" stroke="#6B3410" stroke-width="2.4" stroke-linejoin="round"/>
           <path d="M 45.4 28.6 L 47.2 13.4 L 58 23.4 Z" fill="#F9A8A0"/>
@@ -155,6 +161,9 @@
                 fill="none" stroke="#7A4A24" stroke-width="1.35" stroke-linecap="round" opacity="0.8"/>
           <path d="M 95 62.5 Q 108 58.5 119 57.5 M 96 66.5 Q 109 66.5 121 67.5 M 95 70.5 Q 107 73.5 117 77.5"
                 fill="none" stroke="#7A4A24" stroke-width="1.35" stroke-linecap="round" opacity="0.8"/>
+
+          <!-- headphones ear cups -->
+          
         </g>
 
       </g>

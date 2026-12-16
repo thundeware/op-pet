@@ -18,6 +18,11 @@ windows-sys = { version = "0.59", features = [
 ] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 resvg = { version = "0.51", default-features = false }
+windows = { version = "0.61", default-features = false, features = [
+    "Foundation",
+    "Foundation_Collections",
+    "Media_Control",
+] }
 
 [profile.release]
 opt-level = 2

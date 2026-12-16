@@ -61,7 +61,7 @@ fn main() {
     paste_scaled(&mut big, &img, 0, 0, 3, [70, 110, 150]);
     big.save("work_cat_idle.png").unwrap();
 
-    // poses preview: idle / arms up / reaction peak / drag / fall
+    // poses preview: idle / walk / reaction / headphones / dance / drag / fall
     let poses: Vec<(&str, cat::Pose)> = vec![
         ("idle", cat::pose_idle(0.0)),
         ("idle_blink", cat::pose_idle(0.62)),
@@ -69,12 +69,16 @@ fn main() {
         ("walk_b", cat::pose_walk(0.75)),
         ("reaction_a", cat::pose_reaction(0.25)),
         ("reaction_peak", cat::pose_reaction(0.5)),
+        ("headphones_mid", cat::pose_headphones(0.5)),
+        ("headphones_on", cat::pose_headphones(1.0)),
+        ("dance_a", cat::pose_dance(0.25)),
+        ("dance_b", cat::pose_dance(0.75)),
         ("drag", cat::pose_drag(0.25)),
         ("fall", cat::pose_fall(0.25)),
     ];
     let cw = cat::CELL_W;
     let ch = cat::CELL_H;
-    let mut sheet = RgbaImage::from_pixel(cw * 4, ch * 2, Rgba([70, 110, 150, 255]));
+    let mut sheet = RgbaImage::from_pixel(cw * 4, ch * 3, Rgba([70, 110, 150, 255]));
     for (i, (name, pose)) in poses.iter().enumerate() {
         let buf = cat::render_pose(pose, cw, ch);
         let im = frame_to_rgba(&buf, cw, ch);
@@ -89,7 +93,16 @@ fn main() {
     let t0 = Instant::now();
     let anims = cat::build_anims();
     let dt = t0.elapsed();
-    let total = anims.idle.len() + anims.walk.len() + anims.fall.len() + anims.drag.len() + anims.reaction.len();
+    let total = anims.idle.len()
+        + anims.walk.len()
+        + anims.fall.len()
+        + anims.drag.len()
+        + anims.reaction.len()
+        + anims.headphones.len()
+        + anims.dance.len()
+        + anims.fall_hp.len()
+        + anims.drag_hp.len()
+        + anims.reaction_hp.len();
     println!("built {} frames in {:?} ({:.2} ms/frame)", total, dt, dt.as_secs_f32() * 1000.0 / total as f32);
 
     // check every animation frame for pixels touching the cell border (clipping)
@@ -113,6 +126,11 @@ fn main() {
         ("fall", &anims.fall),
         ("drag", &anims.drag),
         ("reaction", &anims.reaction),
+        ("headphones", &anims.headphones),
+        ("dance", &anims.dance),
+        ("fall_hp", &anims.fall_hp),
+        ("drag_hp", &anims.drag_hp),
+        ("reaction_hp", &anims.reaction_hp),
     ] {
         let mut worst = (i32::MAX, i32::MAX, i32::MAX, i32::MAX);
         let mut clipped = 0;
@@ -144,4 +162,22 @@ fn main() {
         paste_scaled(&mut rs, &im, (i % 4) * cw, (i / 4) * ch, 1, [70, 110, 150]);
     }
     rs.save("work_cat_reaction.png").unwrap();
+
+    // headphones on transition sheet (8 key frames)
+    let mut hs = RgbaImage::from_pixel(cw * 4, ch * 2, Rgba([70, 110, 150, 255]));
+    for i in 0..8u32 {
+        let idx = (i as usize * (anims.headphones.len() - 1)) / 7;
+        let im = frame_to_rgba(&anims.headphones[idx], cw, ch);
+        paste_scaled(&mut hs, &im, (i % 4) * cw, (i / 4) * ch, 1, [70, 110, 150]);
+    }
+    hs.save("work_cat_headphones.png").unwrap();
+
+    // dance cycle sheet (8 frames)
+    let mut ds = RgbaImage::from_pixel(cw * 4, ch * 2, Rgba([70, 110, 150, 255]));
+    for i in 0..8u32 {
+        let idx = (i as usize * anims.dance.len()) / 8;
+        let im = frame_to_rgba(&anims.dance[idx], cw, ch);
+        paste_scaled(&mut ds, &im, (i % 4) * cw, (i / 4) * ch, 1, [70, 110, 150]);
+    }
+    ds.save("work_cat_dance.png").unwrap();
 }
