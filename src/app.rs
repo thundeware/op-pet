@@ -51,6 +51,9 @@ struct Press {
     dragging: bool,
 }
 
+// last pushed layered-window state: (dst x, dst y, kind, frame, flip, bubble, bubble y)
+pub(crate) type RenderKey = (i32, i32, AnimKind, usize, bool, bool, i32);
+
 pub struct App {
     pub(crate) hwnd: HWND,
     pub(crate) mem_dc: HDC,
@@ -80,7 +83,8 @@ pub struct App {
 
     pub(crate) frame: usize,
     pub(crate) anim_kind: AnimKind,
-    anim_phase: u8,
+    anim_acc: f32,
+    pub(crate) last_draw: Option<RenderKey>,
     reaction_t: f32,
     pub(crate) bubble_t: f32,
 
@@ -121,7 +125,8 @@ impl App {
             press: None,
             frame: 0,
             anim_kind: AnimKind::Idle,
-            anim_phase: 0,
+            anim_acc: 0.0,
+            last_draw: None,
             reaction_t: 0.0,
             bubble_t: 0.0,
             media_playing: false,
@@ -133,7 +138,25 @@ impl App {
     /// Enumerate platforms and push the very first frame before the window is shown.
     pub(crate) unsafe fn start(&mut self) {
         self.desk.enumerate(self.hwnd);
+        self.next_enum = Instant::now() + Duration::from_millis(220);
         self.render();
+    }
+
+    /// Refresh the work area and platforms when due. Called right after a
+    /// composition so enumeration never eats into the pre-vsync render budget.
+    pub(crate) fn poll_desktop(&mut self) {
+        let now = Instant::now();
+        if now < self.next_enum {
+            return;
+        }
+        let dragging = self.press.as_ref().map(|p| p.dragging).unwrap_or(false);
+        unsafe {
+            self.desk.refresh();
+            if !dragging {
+                self.desk.enumerate(self.hwnd);
+            }
+        }
+        self.next_enum = now + Duration::from_millis(220);
     }
 
     fn rnd(&mut self) -> u32 {
@@ -185,24 +208,12 @@ impl App {
         }
     }
 
-    pub(crate) fn tick(&mut self) {
+    pub(crate) fn tick(&mut self, anim_step: f32) {
         let now = Instant::now();
         let dt = (now - self.last_tick).as_secs_f32().clamp(0.0, 0.05);
         self.last_tick = now;
 
         let dragging = self.press.as_ref().map(|p| p.dragging).unwrap_or(false);
-
-        // Keep the work area fresh even while dragging; window enumeration is skipped
-        // then because it would hitch the drag.
-        if now >= self.next_enum {
-            unsafe {
-                self.desk.refresh();
-                if !dragging {
-                    self.desk.enumerate(self.hwnd);
-                }
-            }
-            self.next_enum = now + Duration::from_millis(220);
-        }
 
         if self.reaction_t > 0.0 {
             self.reaction_t = (self.reaction_t - dt).max(0.0);
@@ -328,8 +339,9 @@ impl App {
         }
 
         // ---- animation frame selection ----
-        // The pump ticks at ~120 Hz; each animation frame is shown for exactly
-        // two ticks, i.e. a steady 60 fps with no beat/jitter from timer rounding.
+        // The pump advances the animation by a fixed fraction of a 60 fps frame
+        // per display tick, so OS timer jitter cannot turn into hold/skip pairs
+        // while higher refresh rates still get evenly spaced animation frames.
         let hp = self.headset_t > 0.0;
         let kind = if self.reaction_t > 0.0 {
             if hp {
@@ -362,7 +374,7 @@ impl App {
         };
         if kind != self.anim_kind {
             self.anim_kind = kind;
-            self.anim_phase = 0;
+            self.anim_acc = 0.0;
             self.frame = 0;
         }
         if kind == AnimKind::Headphones {
@@ -370,9 +382,9 @@ impl App {
             let n = self.anims.headphones.len();
             self.frame = ((self.headset_t * (n - 1) as f32).round() as usize).min(n - 1);
         } else {
-            self.anim_phase += 1;
-            if self.anim_phase >= 2 {
-                self.anim_phase = 0;
+            self.anim_acc += anim_step.clamp(0.0, 4.0);
+            while self.anim_acc >= 1.0 {
+                self.anim_acc -= 1.0;
                 let n = match kind {
                     AnimKind::Idle => self.anims.idle.len(),
                     AnimKind::Walk => self.anims.walk.len(),

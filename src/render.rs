@@ -75,6 +75,28 @@ impl App {
                     | AnimKind::FallHp
                     | AnimKind::DragHp
             );
+        let bubble_on = self.bubble_t > 0.0;
+        let bubble_y = if bubble_on {
+            ((self.desk.work.top as f32 - self.y).ceil() as i32).clamp(0, BUBBLE_H + 8)
+        } else {
+            0
+        };
+        // Skip pushing a frame identical to the one already on screen: above the
+        // 60 fps animation frame rate most vsync ticks change nothing.
+        let key: crate::app::RenderKey = (
+            pt_dst.x,
+            pt_dst.y,
+            self.anim_kind,
+            self.frame,
+            flip,
+            bubble_on,
+            bubble_y,
+        );
+        if self.last_draw == Some(key) {
+            return;
+        }
+        self.last_draw = Some(key);
+
         let n = (WIN_W * WIN_H) as usize;
         let buf = std::slice::from_raw_parts_mut(self.bits, n);
         buf.fill(0);

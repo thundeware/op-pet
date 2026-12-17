@@ -28,7 +28,7 @@
 - **Says «оп!»** — a left click triggers a short sound, a speech bubble above its head, and a bouncy jump with arms spread and paw pads out.
 - **Dances to your media** — when audio or video starts playing anywhere on the system (a browser video, a music app, etc.), the cat puts on its headphones and dances. Pausing or stopping the media makes it take the headphones off and settle down.
 - **Draggable** — hold the left mouse button on the cat and move it around; you can pull it all the way to the top edge of the screen. Release it and gravity takes over.
-- **Always smooth** — physics and window updates run at ~120 Hz, animation is rendered at a steady 60 fps, and dragging/falling are decoupled from the animation cadence.
+- **Always smooth** — physics and window updates are synchronized with the monitor refresh, animation runs at a steady 60 fps, and dragging/falling stay smooth.
 - **Right-click menu** — «Закрыть кота» (Close the cat).
 - **Single executable** — all assets are embedded; no runtime dependencies or installers required.
 
@@ -60,7 +60,9 @@ At startup the app builds **470 animated SVG poses** and rasterises them with [`
 
 Fall, drag and «оп!» also have headphone-wearing variants, so the cat keeps them on if you drag it or click it mid-dance.
 
-All cycles are 60 fps. A high-resolution waitable-timer pump runs at ~120 Hz and advances the animation by exactly one frame every two ticks, which gives an even 60 fps cadence without timer-rounding judder (measured: 60.2 frame changes/s, median interval 16.7 ms, no gaps over 19 ms). Window position, physics, platform enumeration, and input are processed on the same loop.
+All cycles are authored at 60 fps and advance by a fixed fraction of a frame per display tick, so timer wake-up jitter cannot disturb the cadence. The main loop waits on a high-resolution waitable timer while pumping input, renders changed frames shortly before the next DWM composition, and pins them with `DwmFlush`; unchanged frames skip `UpdateLayeredWindow`.
+
+If composition timing is unavailable or paused (DWM off, lock screen), the loop falls back to a 120 Hz waitable-timer pump. Platform enumeration runs after each composition so it never eats into the render budget.
 
 ### Rendering
 
@@ -82,7 +84,7 @@ A background thread polls the Windows Global System Media Transport Controls ses
 
 ## Requirements
 
-- Windows 10 or 11 (x64; WndProc, DWM frame bounds, waitable timers)
+- Windows 10 or 11 (x64; WndProc, DWM frame bounds and composition timing, waitable timers)
 - Rust toolchain (stable) with the MSVC target for building from source
 
 ## Build & run
