@@ -345,7 +345,7 @@ fn headphones_band_svg(hp: f32) -> String {
         r##"<g transform="translate(0 {dy:.2}) translate(72 54) scale({scale:.3}) translate(-72 -54)" opacity="{opacity:.2}">
           <path d="M 36 51 C 31 17 43 3 72 3 C 101 3 113 17 108 51" fill="none" stroke="#243454" stroke-width="9" stroke-linecap="round"/>
           <path d="M 36 51 C 31 17 43 3 72 3 C 101 3 113 17 108 51" fill="none" stroke="#4D73B8" stroke-width="4.4" stroke-linecap="round"/>
-          <path d="M 44 25 C 47 14 56 9 68 8" fill="none" stroke="#9CBCEB" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+          <path d="M 35.84 24.15 C 37.0 19.7 39.2 15.4 42.3 12.1 C 45.2 9.1 48.8 6.9 52.6 5.4 C 56.9 3.7 61.5 3.0 66.1 2.6" fill="none" stroke="#9CBCEB" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
         </g>"##,
         dy = dy,
         scale = scale,
