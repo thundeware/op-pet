@@ -72,6 +72,7 @@ If composition timing is unavailable or paused (DWM off, lock screen), the loop 
 ### Window platforms & physics
 
 - Every ~220 ms the app enumerates top-level windows in z-order with `EnumWindows` + DWM (`DWMWA_EXTENDED_FRAME_BOUNDS`, `DWMWA_CLOAKED`).
+- Only windows that actually show on the desktop are counted: click-through layered overlays such as GPU/recording HUDs, tooltips and titlebar strips are ignored, so they neither become platforms nor hide the window edges underneath them.
 - The top edge of each window is clipped against the rectangles of all windows above it in z-order; only the remaining visible segments (plus the taskbar/desktop floor) become platforms.
 - Simple platformer physics: gravity, terminal velocity, walking with edge detection (turn around or walk off), landing on the highest platform under the cat.
 - Dragging temporarily suspends physics; on release the cat falls and lands on the first platform beneath it.

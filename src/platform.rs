@@ -151,6 +151,13 @@ unsafe extern "system" fn enum_windows_proc(hwnd: HWND, lparam: LPARAM) -> BOOL 
     if hwnd == ctx.me || IsWindowVisible(hwnd) == 0 || IsIconic(hwnd) != 0 {
         return 1;
     }
+    let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
+    // Click-through layered overlays (GPU/recording HUDs, tooltips, titlebar strips)
+    // sit above normal windows without visually covering them, so they neither
+    // provide a platform nor hide the windows underneath from the cat.
+    if ex & WS_EX_LAYERED != 0 && ex & WS_EX_TRANSPARENT != 0 {
+        return 1;
+    }
     // skip cloaked UWP / virtual desktop windows
     let mut cloaked: u32 = 0;
     let hr = DwmGetWindowAttribute(
@@ -180,7 +187,6 @@ unsafe extern "system" fn enum_windows_proc(hwnd: HWND, lparam: LPARAM) -> BOOL 
     }
 
     let has_title = GetWindowTextLengthW(hwnd) > 0;
-    let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
     let is_tool = ex & WS_EX_TOOLWINDOW != 0;
     let clipped_w = rect.right.min(ctx.work.right) - rect.left.max(ctx.work.left);
     // a window whose top is at/above the top of the screen (maximized, or mostly off-screen)
